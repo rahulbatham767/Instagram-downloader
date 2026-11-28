@@ -114,14 +114,18 @@ function renderYouTube(data) {
   videoBtn.onclick = () => start("video");
   audioBtn.onclick = () => start("audio");
 
+  const transcriptBtn = el("button", { type: "button", className: "ghost", textContent: "📝 Transcript" });
+  transcriptBtn.onclick = () => window.openTranscript(data, 0, null);
   const side = el("div", { className: "side" },
-    el("label", {}, "Video quality", select), el("div", { className: "row" }, videoBtn, audioBtn), prog);
+    el("label", {}, "Video quality", select), el("div", { className: "row" }, videoBtn, audioBtn),
+    transcriptBtn, prog);
   $("grid").replaceChildren(el("div", { className: "yt" }, thumb, side));
   $("grid").className = "";
   show($("result"), true);
 }
 
 function render(data) {
+  window.resetTranscript && window.resetTranscript();
   if (data.platform === "youtube") return renderYouTube(data);
   $("grid").className = "grid";
   $("owner").textContent = data.owner ? "@" + data.owner : "Instagram " + data.kind;
@@ -134,8 +138,9 @@ function render(data) {
     card.className = "card";
     const media = document.createElement("div");
     media.className = "media";
+    let v = null;
     if (item.type === "video") {
-      const v = document.createElement("video");
+      v = document.createElement("video");
       v.controls = true; v.preload = "metadata"; v.playsInline = true; v.src = item.preview_url;
       media.append(v);
     } else {
@@ -150,6 +155,11 @@ function render(data) {
     actions.className = "actions";
     actions.append(button(item.download_url, item.type === "video" ? "⬇ Video" : "⬇ Image"));
     if (item.audio_url) actions.append(button(item.audio_url, "🎵 Audio MP3", true));
+    if (item.type === "video") {
+      const t = el("button", { type: "button", className: "ghost", textContent: "📝 Transcript" });
+      t.onclick = () => window.openTranscript(data, i, v);
+      actions.append(t);
+    }
     card.append(media, tag, actions);
     grid.append(card);
   });

@@ -107,3 +107,20 @@ def test_audio_extraction(tmp_path, monkeypatch):
 def test_frontend_served():
     r = TestClient(main.app).get("/")
     assert r.status_code == 200 and "InstaSave" in r.text
+
+
+def test_download_passes_range_requests_through(client, monkeypatch):
+    data = client.post("/api/resolve", json={"url": "https://www.instagram.com/p/abc/"}).json()
+    seen = {}
+
+    def handler(request):
+        seen["range"] = request.headers.get("range")
+        return httpx.Response(206, content=b"5678", headers={
+            "content-type": "video/mp4", "content-range": "bytes 4-7/100", "accept-ranges": "bytes"})
+
+    real = httpx.AsyncClient
+    monkeypatch.setattr(main.httpx, "AsyncClient", lambda **kw: real(transport=httpx.MockTransport(handler), **kw))
+    r = client.get(data["items"][1]["preview_url"], headers={"Range": "bytes=4-7"})
+    assert seen["range"] == "bytes=4-7"
+    assert r.status_code == 206 and r.content == b"5678"
+    assert r.headers["content-range"] == "bytes 4-7/100" and r.headers["accept-ranges"] == "bytes"
