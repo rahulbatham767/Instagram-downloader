@@ -22,7 +22,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from starlette.background import BackgroundTask
 
-from . import captions, extractor, jobs, potserver, tunnel, updater, youtube
+from . import captions, extractor, jobs, keepalive, potserver, tunnel, updater, youtube
 from .extractor import ExtractionError, MediaItem, MediaResult
 from .ffmpeg_setup import ensure_ffmpeg
 
@@ -44,6 +44,7 @@ async def lifespan(_app):
     updater.start()
     tunnel.start()
     potserver.start()
+    keepalive.start()
     yield
 
 
@@ -121,6 +122,12 @@ def _filename(result: MediaResult, item: MediaItem, ext: str) -> str:
     return f"{base}{suffix}.{ext}"
 
 
+@app.api_route("/healthz", methods=["GET", "HEAD"])
+def healthz():
+    """Cheap liveness check, used by the host and by keep-alive pings."""
+    return {"ok": True}
+
+
 @app.get("/api/status")
 def status():
     return {
@@ -131,6 +138,7 @@ def status():
         "js_runtime": any(shutil.which(x) for x in ("deno", "node", "bun", "qjs")),  # yt-dlp needs one for YouTube
         "youtube": {**youtube.bot_protection_status(), "pot_server_setup": potserver.state},
         "updater": updater.status(),
+        "keep_alive": keepalive.state,
     }
 
 

@@ -89,6 +89,28 @@ python -m app --port 8000
 Open http://localhost:8000, paste a link, and click **Download**.
 Tip: `http://localhost:8000/?url=<instagram link>` fetches the link right away.
 
+## Deploy to Render (free plan)
+
+1. Push this repo to GitHub.
+2. Create an account at https://render.com, then choose **New → Blueprint** and pick the repo. Render reads
+   `render.yaml` and builds the Docker image.
+3. Optional: when asked, paste your Gemini key as `GEMINI_API_KEY` (for the Caption Generator), your cookies.txt
+   contents as `COOKIES_TXT`, or a proxy as `YT_PROXY`.
+
+**Staying awake.** Free services spin down after 15 minutes without inbound requests, so the app requests its own
+public `/healthz` every 10 minutes (Render provides the URL; nothing to set up). `GET /api/status` → `keep_alive`
+shows the last ping. A self-ping can't wake an app that is already asleep, so for a backup add a free monitor
+(for example [UptimeRobot](https://uptimerobot.com)) that checks `https://<your-app>.onrender.com/healthz` every
+5–10 minutes. Set `KEEP_ALIVE=0` to turn the self-ping off.
+
+Things to know about the free plan:
+- **750 instance hours a month** per workspace: enough for one service running all month, not two.
+- **0.1 CPU / 512 MB RAM**: YouTube merging and MP3 conversion are slow, and large videos may run out of memory.
+- **Bandwidth is limited**, and every download passes through the server. Render may also suspend free services
+  with unusually high outbound traffic, or restart them at any time.
+- **Anyone with the link can use the app**, and therefore your cookies and proxy.
+- Cloud IPs get YouTube bot checks and Instagram login prompts more often than home connections.
+
 ## Deploy to Hugging Face Spaces (needs Hugging Face PRO)
 
 > **Note:** Since mid-2026, Hugging Face only allows Docker Spaces on **PRO** accounts. Free accounts get
