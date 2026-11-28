@@ -22,7 +22,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from starlette.background import BackgroundTask
 
-from . import extractor, jobs, tunnel, updater, youtube
+from . import extractor, jobs, keepalive, tunnel, updater, youtube
 from .extractor import ExtractionError, MediaItem, MediaResult
 
 STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
@@ -40,6 +40,7 @@ async def lifespan(_app):
     updater.register_busy(jobs.running_count)  # don't restart mid-download
     updater.start()
     tunnel.start()
+    keepalive.start()
     yield
 
 
@@ -117,6 +118,12 @@ def _filename(result: MediaResult, item: MediaItem, ext: str) -> str:
     return f"{base}{suffix}.{ext}"
 
 
+@app.api_route("/healthz", methods=["GET", "HEAD"])
+def healthz():
+    """Cheap liveness check, used by the host and by keep-alive pings."""
+    return {"ok": True}
+
+
 @app.get("/api/status")
 def status():
     return {
@@ -126,6 +133,7 @@ def status():
         "js_runtime": shutil.which("deno") is not None,  # needed by yt-dlp for YouTube
         "youtube": youtube.bot_protection_status(),
         "updater": updater.status(),
+        "keep_alive": keepalive.state,
     }
 
 
