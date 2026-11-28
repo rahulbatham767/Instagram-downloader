@@ -12,7 +12,8 @@ cd "$(dirname "$0")"
 
 PORT="${PORT:-8000}"
 STAMP=".termux-setup-done"
-PKGS=(python ffmpeg nodejs-lts git clang rust binutils)
+# python-cryptography: ready-made build of a Gemini dependency that is slow to compile on a phone
+PKGS=(python python-cryptography ffmpeg nodejs-lts git clang rust binutils)
 
 need_setup() {
   [ ! -f "$STAMP" ] && return 0

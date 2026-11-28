@@ -123,6 +123,35 @@ Things to know about free Spaces:
 - Hugging Face can restrict Spaces that break its [content policy](https://huggingface.co/content-guidelines)
   or other sites' terms. Keep it for personal use.
 
+## Caption Generator tab (Gemini)
+
+The **✨ Caption Generator** tab writes one copy-paste-ready Instagram caption for a video or photo. Google Gemini
+watches the whole video, including the audio (music, lyrics, dialogue), and follows a built-in master prompt
+(`MASTER_PROMPT` in `app/captions.py`):
+- a hook first, then natural SEO keywords and emojis;
+- a music credit only when the song is reliably identified;
+- exactly 5 hashtags at the end, always starting with `#trending #viral #instagram`.
+
+The app also checks the hashtag rule itself and asks Gemini once more if it's broken.
+
+**Setup:** get a key at https://aistudio.google.com/apikey and put it in a file named `.env` in the app folder
+(copy `.env.example`):
+
+```
+GEMINI_API_KEY=your_key_here
+```
+
+Restart the app. The key stays on your device, because `.env` is ignored by git. Docker and Termux pick it up automatically.
+
+**Use it:** paste an Instagram/YouTube link, or upload a video or photo from your device. Optionally say what it's about, then press
+**Generate caption**. On the Downloader tab, **✨ Write caption** sends the current link to the generator.
+
+**Models:** "Auto" tries these in order and skips any that Google has shut down or that are over quota:
+`gemini-3.6-flash`, `gemini-2.5-flash`, `gemini-2.0-flash`, `gemini-1.5-flash`, `gemini-1.5-flash-8b`, `gemini-2.5-flash-lite`,
+`gemini-2.0-flash-lite`, `gemini-pro`. Google has already shut down the 1.5 and `gemini-pro` models, and the 2.0 models were
+scheduled to shut down in June 2026, so Auto skips them. To use your own list, set `GEMINI_MODELS=gemini-3.8-flash,gemini-3.6-flash` in `.env`.
+Uploaded files are deleted from Google's servers right after the caption is written.
+
 ## Command line
 
 ```bash
