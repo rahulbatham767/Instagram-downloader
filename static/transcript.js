@@ -110,26 +110,33 @@
     }
   }
 
-  function download(text, ext) {
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob([text], { type: "text/plain;charset=utf-8" }));
-    a.download = `${result.filename}${english() ? "_en" : ""}.${ext}`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  // Copy to clipboard. navigator.clipboard only works on https/localhost pages, so fall back to
+  // a hidden textarea + execCommand (works on phones opening the app by its http://192.168... address).
+  async function copyText(text, btn, label) {
+    let ok = false;
+    try { await navigator.clipboard.writeText(text); ok = true; } catch {}
+    if (!ok) {
+      const ta = Object.assign(document.createElement("textarea"), { value: text, readOnly: true });
+      ta.style.cssText = "position:fixed;top:0;left:0;opacity:0";
+      document.body.append(ta);
+      ta.focus(); ta.select(); ta.setSelectionRange(0, text.length);  // iOS needs setSelectionRange
+      try { ok = document.execCommand("copy"); } catch {}
+      ta.remove();
+    }
+    btn.textContent = ok ? "✅ Copied!" : "⚠️ Copy blocked: select the text below";
+    setTimeout(() => { btn.textContent = label; }, 1800);
   }
 
-  $("tr-copy").onclick = async () => {
-    if (!result) return;
-    const text = english() ? result.txt_en : result.txt;
-    try { await navigator.clipboard.writeText(text); } catch {
-      const ta = Object.assign(document.createElement("textarea"), { value: text });
-      document.body.append(ta); ta.select(); document.execCommand("copy"); ta.remove();
-    }
-    $("tr-copy").textContent = "✅ Copied";
-    setTimeout(() => { $("tr-copy").textContent = "📋 Copy"; }, 1500);
-  };
-  $("tr-txt").onclick = () => result && download(english() ? result.txt_en : result.txt, "txt");
-  $("tr-srt").onclick = () => result && download(english() ? result.srt_en : result.srt, "srt");
+  function lines(withTimes) {
+    const en = english();
+    return result.segments.map((s) => {
+      const text = (en && s.english) || s.text;
+      return withTimes ? `[${fmt(s.start)}] ${text}` : text;
+    }).join("\n");
+  }
+
+  $("tr-copy").onclick = () => result && copyText(lines(true), $("tr-copy"), "📋 Copy transcript");
+  $("tr-copy-plain").onclick = () => result && copyText(lines(false), $("tr-copy-plain"), "📋 Copy text only");
   $("tr-en").onchange = () => result && renderLines();
   $("tr-lang").onchange = () => run({ lang: $("tr-lang").value });
   $("tr-gemini").onclick = () => run({ source: "gemini" });

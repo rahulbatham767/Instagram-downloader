@@ -150,7 +150,9 @@ Things to know about free Spaces:
 Every video (and YouTube video) in the Downloader has a **📝 Transcript** button. The transcript appears below the
 results as timestamped lines:
 - tap a line to jump the video preview to that moment, and the line being played is highlighted;
-- **Copy**, **⬇ .txt** (`[00:32] text` lines) and **⬇ .srt** (subtitles for CapCut, VN, Premiere and other editors).
+- **📋 Copy transcript** copies it with timestamps (`[00:32] text`), and **📋 Copy text only** copies just the words,
+  ready to paste anywhere. Copying also works when the app is opened by its network address (`http://192.168…`) on a phone.
+  (The API response still includes `.txt` and `.srt` versions: `txt` / `srt` fields of the job result.)
 
 Where the transcript comes from:
 1. **YouTube captions** when the video has them: manual subtitles first, otherwise YouTube's auto-captions in the
