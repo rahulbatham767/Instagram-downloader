@@ -6,6 +6,7 @@
 #            logs and shown on the page. No Cloudflare account needed.
 #
 # Optional settings go in a file named .env next to this one, for example:
+#   GEMINI_API_KEY=your_key          for the caption generator tab
 #   ALLOWED_EMAILS=me@gmail.com      only these emails can open the public link
 #   YT_PROXY=socks5://user:pass@host:1080
 services:
@@ -18,6 +19,7 @@ services:
       TUNNEL_METRICS_URL: http://tunnel:20241
       IG_COOKIES_FILE: /home/user/app/data/cookies.txt
       YT_PROXY: ${YT_PROXY:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}   # caption generator; set it in .env
     volumes:
       - ./data:/home/user/app/data   # put cookies.txt here (optional)
     restart: unless-stopped     # comes back after crashes and when Docker starts at boot

@@ -3,49 +3,112 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>InstaSave — Instagram &amp; YouTube Downloader</title>
+  <title>InstaSave — Downloader &amp; Caption Generator</title>
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
   <main class="wrap">
     <header>
       <h1>Insta<span>Save</span></h1>
-      <p class="sub">Download Instagram reels, photos &amp; stories and YouTube videos &amp; MP3 — just paste a link.</p>
+      <p class="sub">Download Instagram &amp; YouTube media, and write viral Instagram captions with AI.</p>
     </header>
 
-    <form id="form" class="search" autocomplete="off">
-      <input id="url" type="url" inputmode="url" required
-             placeholder="Paste an Instagram or YouTube link…" aria-label="Instagram or YouTube link">
-      <button type="button" id="paste" class="ghost" title="Paste from clipboard">Paste</button>
-      <button type="submit" id="go">Download</button>
-    </form>
-
-    <ul class="types">
-      <li>🎬 Reels &amp; Videos</li><li>🖼️ Photos &amp; Carousels</li><li>⏱️ Stories</li><li>▶️ YouTube up to 4K</li><li>🎵 MP3 Audio</li>
-    </ul>
+    <nav class="tabs" role="tablist">
+      <button type="button" role="tab" id="tab-download" aria-controls="panel-download" aria-selected="true">⬇️ Downloader</button>
+      <button type="button" role="tab" id="tab-caption" aria-controls="panel-caption" aria-selected="false">✨ Caption Generator</button>
+    </nav>
 
     <div id="share" class="share" hidden>
       <span>🌍 Public link:</span>
       <a id="share-link" target="_blank" rel="noopener"></a>
       <button type="button" id="share-copy" class="ghost">Copy</button>
     </div>
-    <p id="notice" class="notice" hidden></p>
-    <p id="error" class="error" role="alert" hidden></p>
-    <div id="loading" class="loading" hidden><span class="spinner"></span> Fetching media…</div>
 
-    <section id="result" hidden>
-      <div class="meta">
-        <div>
-          <strong id="owner"></strong>
-          <p id="caption"></p>
+    <!-- ============================ Downloader ============================ -->
+    <section id="panel-download" role="tabpanel" aria-labelledby="tab-download">
+      <form id="form" class="search" autocomplete="off">
+        <input id="url" type="url" inputmode="url" required
+               placeholder="Paste an Instagram or YouTube link…" aria-label="Instagram or YouTube link">
+        <button type="button" id="paste" class="ghost" title="Paste from clipboard">Paste</button>
+        <button type="submit" id="go">Download</button>
+      </form>
+
+      <ul class="types">
+        <li>🎬 Reels &amp; Videos</li><li>🖼️ Photos &amp; Carousels</li><li>⏱️ Stories</li><li>▶️ YouTube up to 4K</li><li>🎵 MP3 Audio</li>
+      </ul>
+
+      <p id="notice" class="notice" hidden></p>
+      <p id="error" class="error" role="alert" hidden></p>
+      <div id="loading" class="loading" hidden><span class="spinner"></span> Fetching media…</div>
+
+      <section id="result" hidden>
+        <div class="meta">
+          <div>
+            <strong id="owner"></strong>
+            <p id="caption"></p>
+          </div>
+          <div class="meta-actions">
+            <button id="to-caption" type="button" class="ghost">✨ Write caption</button>
+            <button id="all" type="button" class="ghost" hidden>Download all</button>
+          </div>
         </div>
-        <button id="all" class="ghost" hidden>Download all</button>
-      </div>
-      <div id="grid" class="grid"></div>
+        <div id="grid" class="grid"></div>
+      </section>
+    </section>
+
+    <!-- ========================= Caption Generator ========================= -->
+    <section id="panel-caption" role="tabpanel" aria-labelledby="tab-caption" hidden>
+      <form id="cap-form" class="cap-card" autocomplete="off">
+        <p class="cap-intro">Gemini watches your video (visuals, music, lyrics and dialogue) and writes one
+          copy-paste-ready Instagram caption with exactly 5 hashtags.</p>
+
+        <label class="field">Instagram or YouTube link
+          <div class="row">
+            <input id="cap-url" type="url" inputmode="url" placeholder="https://www.instagram.com/reel/…">
+            <button type="button" id="cap-paste" class="ghost">Paste</button>
+          </div>
+        </label>
+
+        <div class="or"><span>or</span></div>
+
+        <label class="field">Upload a video or photo from your device
+          <input id="cap-file" type="file" accept="video/*,image/*">
+        </label>
+
+        <label class="field"><span>What's it about? <span class="muted">(optional)</span></span>
+          <textarea id="cap-hint" rows="2" maxlength="500"
+                    placeholder="e.g. anime romance edit, song: …, for my travel page"></textarea>
+        </label>
+
+        <label class="field">Model
+          <select id="cap-model"><option value="">Auto (best available)</option></select>
+        </label>
+
+        <button type="submit" id="cap-go">✨ Generate caption</button>
+
+        <p id="cap-notice" class="notice" hidden></p>
+        <p id="cap-error" class="error" role="alert" hidden></p>
+        <div id="cap-progress" class="progress" hidden>
+          <span id="cap-stage"></span>
+          <div class="bar indeterminate"><span></span></div>
+        </div>
+      </form>
+
+      <section id="cap-result" class="cap-card" hidden>
+        <label class="field"><span>Your caption <span class="muted">(you can edit it)</span></span>
+          <textarea id="cap-text" rows="9"></textarea>
+        </label>
+        <div class="row">
+          <button type="button" id="cap-copy">📋 Copy caption</button>
+          <button type="button" id="cap-again" class="ghost">🔄 Regenerate</button>
+        </div>
+        <p id="cap-meta" class="muted small"></p>
+      </section>
     </section>
 
     <footer>For personal use only. Respect creators' rights and the platforms' terms.</footer>
   </main>
   <script src="/app.js"></script>
+  <script src="/captions.js"></script>
 </body>
 </html>

@@ -33,6 +33,7 @@ class Job:
     stage: str = "Waiting in queue"
     error: Optional[str] = None
     path: Optional[str] = None
+    result: Optional[dict] = None  # for jobs that produce data (e.g. a caption) instead of a file
     created: float = field(default_factory=time.time)
 
     def public(self) -> dict:
@@ -42,7 +43,8 @@ class Job:
             "progress": round(self.progress, 3),
             "stage": self.stage,
             "error": self.error,
-            "file_url": f"/api/jobs/{self.id}/file" if self.status == "done" else None,
+            "file_url": f"/api/jobs/{self.id}/file" if self.status == "done" and self.path else None,
+            "result": self.result if self.status == "done" else None,
         }
 
 
@@ -56,8 +58,9 @@ def _sweep() -> None:
         shutil.rmtree(j.workdir, ignore_errors=True)
 
 
-def submit(work: Callable[[str, Callable[[float, str], None]], str], filename: str) -> Job:
-    """Run `work(workdir, progress_cb) -> file_path` in the background."""
+def submit(work: Callable[[str, Callable[[float, str], None]], "str | dict"], filename: str = "") -> Job:
+    """Run `work(workdir, progress_cb)` in the background. It returns a file path
+    (served at /api/jobs/<id>/file) or a dict (returned as the job's `result`)."""
     _sweep()
     job = Job(id=secrets.token_urlsafe(10), filename=filename, workdir=tempfile.mkdtemp(prefix="igdl_job_"))
     with _lock:
@@ -69,12 +72,17 @@ def submit(work: Callable[[str, Callable[[float, str], None]], str], filename: s
     def run() -> None:
         job.status, job.stage = "running", "Starting"
         try:
-            job.path = work(job.workdir, progress)
+            out = work(job.workdir, progress)
+            if isinstance(out, dict):
+                job.result = out
+                shutil.rmtree(job.workdir, ignore_errors=True)  # nothing to serve
+            else:
+                job.path = out
             job.status, job.progress, job.stage = "done", 1.0, "Ready"
         except ExtractionError as exc:
             job.status, job.error = "error", str(exc)
         except Exception as exc:  # unexpected; surface something useful
-            job.status, job.error = "error", f"Download failed: {exc}"
+            job.status, job.error = "error", f"Something went wrong: {exc}"
         if job.status == "error":
             shutil.rmtree(job.workdir, ignore_errors=True)
 

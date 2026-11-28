@@ -12,6 +12,8 @@ services:
       - key: MAX_CONCURRENT_JOBS
         value: "1"
       # optional secrets, asked for when the Blueprint is first created (may be left empty)
+      - key: GEMINI_API_KEY   # Caption Generator tab
+        sync: false
       - key: COOKIES_TXT
         sync: false
       - key: YT_PROXY

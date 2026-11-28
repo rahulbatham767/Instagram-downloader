@@ -8,6 +8,7 @@
           --err: #ff8a80; --errbg: #3a1d1b; --note: #ffd666; --notebg: #332a0a; }
 }
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }  /* class rules like .share{display:flex} must not override hidden */
 body { margin: 0; background: var(--bg); color: var(--text);
        font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
 .wrap { max-width: 880px; margin: 0 auto; padding: 40px 16px; }
@@ -77,6 +78,30 @@ a.btn { flex: 1; text-align: center; text-decoration: none; font-weight: 600; fo
          border: 1px solid var(--border); border-radius: 10px; background: var(--card); font-size: .92rem; }
 .share a { color: var(--accent2); font-weight: 600; word-break: break-all; flex: 1; min-width: 0; }
 .share button { padding: 6px 14px; }
+.tabs { display: flex; gap: 6px; padding: 5px; margin-bottom: 18px; border-radius: 14px;
+        background: var(--card); border: 1px solid var(--border); }
+.tabs button { flex: 1; background: transparent; color: var(--muted); padding: 10px 8px; font-size: .95rem; }
+.tabs button[aria-selected="true"] { color: #fff;
+        background: linear-gradient(90deg, var(--accent1), var(--accent2), var(--accent3)); }
+.meta-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.cap-card { display: grid; gap: 14px; padding: 16px; margin-bottom: 16px; border-radius: 14px;
+            background: var(--card); border: 1px solid var(--border); }
+.cap-intro { margin: 0; color: var(--muted); font-size: .92rem; }
+.field { display: grid; gap: 6px; font-size: .9rem; font-weight: 600; }
+.field input[type=url], .field textarea, .field select {
+  width: 100%; font: inherit; font-weight: 400; padding: 10px 12px; border-radius: 10px;
+  border: 1px solid var(--border); background: var(--bg); color: var(--text); }
+.field input[type=file] { font: inherit; font-weight: 400; color: var(--muted); max-width: 100%; }
+.field textarea { resize: vertical; line-height: 1.45; }
+#cap-text { min-height: 180px; font-size: .98rem; }
+.row { display: flex; gap: 8px; }
+.row > input { flex: 1; min-width: 0; }
+.row > button { flex: 1; }
+.cap-card .row > input + button { flex: 0 0 auto; }
+.or { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: .8rem; text-transform: uppercase; }
+.or::before, .or::after { content: ""; flex: 1; height: 1px; background: var(--border); }
+.muted { color: var(--muted); font-weight: 400; }
+.small { font-size: .8rem; margin: 0; }
 footer { text-align: center; color: var(--muted); font-size: .8rem; margin-top: 40px; }
 
 @media (max-width: 520px) {

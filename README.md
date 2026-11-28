@@ -45,10 +45,41 @@ Good to know:
 - **Cookies** (optional, for Instagram stories and YouTube bot checks): put `cookies.txt` in the `data` folder.
 - Downloads use **your home internet connection**, so YouTube bot checks and Instagram login prompts are much rarer than on cloud servers.
 
+## Run it on Android (Termux)
+
+Install [Termux](https://f-droid.org/packages/com.termux/) from F-Droid (the Play Store version is outdated), then:
+
+```bash
+pkg install -y git
+git clone -b ccr-65ae6f81-sx87z1 https://github.com/rahulbatham767/Instagram-downloader.git
+cd Instagram-downloader
+bash termux-start.sh
+```
+
+From then on, `bash termux-start.sh` is the only command: open http://localhost:8000 in your phone's browser.
+
+- **The first run takes 10–20 minutes.** It installs Termux's own **ffmpeg** and **Node.js** (the pip builds of ffmpeg and
+  Deno only work on regular Linux, not Android), plus clang and Rust, because some Python packages
+  (like pydantic-core) have to be built from source on Android. Later runs start in seconds, and setup re-runs only when
+  `requirements-core.txt` changes.
+- **YouTube** uses Node.js instead of Deno, and the PO token server is installed and run with Node.js too. It runs
+  without the optional `canvas` add-on, which can't be built on Android.
+- **Public link:** `bash termux-start.sh --public` also starts a Cloudflare quick tunnel (`cloudflared` from Termux's
+  packages) and prints the link. The same notes as the Docker setup apply: the link changes on every start, and anyone with it can use the app.
+- **Keep it running with the screen off:** the script calls `termux-wake-lock`. Also turn off battery optimisation for Termux
+  in Android settings, or Android may stop it in the background.
+- Don't run `pip install -r requirements.txt` on Termux: it includes desktop-only packages (Deno, the pip ffmpeg) that can't install
+  on Android. The script uses `requirements-core.txt`.
+
 ## Run without Docker (for development)
 
-Requirements: Python 3.10+, and `ffmpeg` on your PATH (for MP3 and YouTube).
-`requirements.txt` also installs **Deno** and **yt-dlp-ejs**, which yt-dlp needs to read YouTube.
+Requirements: Python 3.10+. Everything else comes from `requirements.txt`:
+
+- **ffmpeg** (for MP3 and YouTube): a system-wide ffmpeg is used if you have one; otherwise the copy
+  bundled in the `imageio-ffmpeg` package is set up automatically.
+- **Deno** and **yt-dlp-ejs**, which yt-dlp needs to read YouTube.
+- **The YouTube PO token server** is downloaded and started by the app on its first start (about a minute, once).
+  It's kept in `~/.cache/instasave/` and runs on `127.0.0.1:4416` while the app runs. Set `AUTO_POT_SERVER=0` to turn this off.
 
 ```bash
 pip install -r requirements.txt
@@ -63,7 +94,8 @@ Tip: `http://localhost:8000/?url=<instagram link>` fetches the link right away.
 1. Push this repo to GitHub.
 2. Create an account at https://render.com, then choose **New → Blueprint** and pick the repo. Render reads
    `render.yaml` and builds the Docker image.
-3. Optional: when asked, paste your cookies.txt contents as `COOKIES_TXT`, or a proxy as `YT_PROXY`.
+3. Optional: when asked, paste your Gemini key as `GEMINI_API_KEY` (for the Caption Generator), your cookies.txt
+   contents as `COOKIES_TXT`, or a proxy as `YT_PROXY`.
 
 **Staying awake.** Free services spin down after 15 minutes without inbound requests, so the app requests its own
 public `/healthz` every 10 minutes (Render provides the URL; nothing to set up). `GET /api/status` → `keep_alive`
@@ -113,6 +145,35 @@ Things to know about free Spaces:
 - Hugging Face can restrict Spaces that break its [content policy](https://huggingface.co/content-guidelines)
   or other sites' terms. Keep it for personal use.
 
+## Caption Generator tab (Gemini)
+
+The **✨ Caption Generator** tab writes one copy-paste-ready Instagram caption for a video or photo. Google Gemini
+watches the whole video, including the audio (music, lyrics, dialogue), and follows a built-in master prompt
+(`MASTER_PROMPT` in `app/captions.py`):
+- a hook first, then natural SEO keywords and emojis;
+- a music credit only when the song is reliably identified;
+- exactly 5 hashtags at the end, always starting with `#trending #viral #instagram`.
+
+The app also checks the hashtag rule itself and asks Gemini once more if it's broken.
+
+**Setup:** get a key at https://aistudio.google.com/apikey and put it in a file named `.env` in the app folder
+(copy `.env.example`):
+
+```
+GEMINI_API_KEY=your_key_here
+```
+
+Restart the app. The key stays on your device, because `.env` is ignored by git. Docker and Termux pick it up automatically.
+
+**Use it:** paste an Instagram/YouTube link, or upload a video or photo from your device. Optionally say what it's about, then press
+**Generate caption**. On the Downloader tab, **✨ Write caption** sends the current link to the generator.
+
+**Models:** "Auto" tries these in order and skips any that Google has shut down or that are over quota:
+`gemini-3.6-flash`, `gemini-2.5-flash`, `gemini-2.0-flash`, `gemini-1.5-flash`, `gemini-1.5-flash-8b`, `gemini-2.5-flash-lite`,
+`gemini-2.0-flash-lite`, `gemini-pro`. Google has already shut down the 1.5 and `gemini-pro` models, and the 2.0 models were
+scheduled to shut down in June 2026, so Auto skips them. To use your own list, set `GEMINI_MODELS=gemini-3.8-flash,gemini-3.6-flash` in `.env`.
+Uploaded files are deleted from Google's servers right after the caption is written.
+
 ## Command line
 
 ```bash
@@ -154,7 +215,7 @@ YouTube shows this to traffic it thinks is automated, and **cloud/datacenter IPs
 more often than home connections.** No single trick fixes it every time, so the app layers several defenses.
 They're listed below from most to least important.
 
-**1. PO token provider (built into the Docker image).**
+**1. PO token provider (set up automatically, with or without Docker).**
 The [yt-dlp PO Token Guide](https://github.com/yt-dlp/yt-dlp/wiki/PO-Token-Guide) recommends a PO-token
 provider plugin, and this app uses [bgutil-ytdlp-pot-provider](https://github.com/Brainicism/bgutil-ytdlp-pot-provider)
 (maintained by a yt-dlp maintainer). The plugin is in `requirements.txt` and kept updated by the auto-updater. It needs

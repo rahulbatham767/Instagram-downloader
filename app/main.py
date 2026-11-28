@@ -15,15 +15,18 @@ from typing import Optional
 from urllib.parse import urlparse
 
 import httpx
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, File, Form, HTTPException, Query, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from starlette.background import BackgroundTask
 
-from . import extractor, jobs, keepalive, tunnel, updater, youtube
+from . import captions, extractor, jobs, keepalive, potserver, tunnel, updater, youtube
 from .extractor import ExtractionError, MediaItem, MediaResult
+from .ffmpeg_setup import ensure_ffmpeg
+
+ensure_ffmpeg()  # use the pip-bundled ffmpeg if the system has none
 
 STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
 CACHE_TTL = 30 * 60  # resolved CDN links expire, keep them for 30 minutes
@@ -40,6 +43,7 @@ async def lifespan(_app):
     updater.register_busy(jobs.running_count)  # don't restart mid-download
     updater.start()
     tunnel.start()
+    potserver.start()
     keepalive.start()
     yield
 
@@ -128,10 +132,11 @@ def healthz():
 def status():
     return {
         "public_url": tunnel.state["public_url"],
+        "gemini": captions.configured(),
         "logged_in": extractor.has_session(),
         "ffmpeg": shutil.which("ffmpeg") is not None,
-        "js_runtime": shutil.which("deno") is not None,  # needed by yt-dlp for YouTube
-        "youtube": youtube.bot_protection_status(),
+        "js_runtime": any(shutil.which(x) for x in ("deno", "node", "bun", "qjs")),  # yt-dlp needs one for YouTube
+        "youtube": {**youtube.bot_protection_status(), "pot_server_setup": potserver.state},
         "updater": updater.status(),
         "keep_alive": keepalive.state,
     }
@@ -273,6 +278,94 @@ def job_file(job_id: str):
         raise HTTPException(404, "File not ready or expired.")
     media = "audio/mpeg" if job.path.endswith(".mp3") else "video/mp4"
     return FileResponse(job.path, media_type=media, filename=job.filename)
+
+
+# --------------------------------------------------------------------------- #
+# Caption generator (Gemini)
+# --------------------------------------------------------------------------- #
+
+MAX_CAPTION_UPLOAD = int(os.environ.get("MAX_CAPTION_UPLOAD_MB", "1024")) * 1024 * 1024
+MEDIA_TYPES = {".mp4": "video/mp4", ".mov": "video/quicktime", ".webm": "video/webm", ".mkv": "video/x-matroska",
+               ".3gp": "video/3gpp", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png",
+               ".webp": "image/webp", ".heic": "image/heic"}
+
+
+@app.get("/api/caption/models")
+def caption_models():
+    return {"configured": captions.configured(), "models": captions.candidates()}
+
+
+def _media_from_link(url: str, index: int, workdir: str, progress) -> tuple[str, str]:
+    """Download the media behind an Instagram / YouTube link for Gemini to watch."""
+    progress(0.05, "Fetching the link")
+    result = extractor.resolve(url)
+    if result.platform == "youtube":
+        progress(0.1, "Downloading the video")
+        # Gemini watches about 1 frame per second, so a small file is plenty and uploads faster
+        path = youtube.download(result.source_url, "video", workdir, 480,
+                                lambda f, s: progress(0.1 + 0.25 * f, s))
+        return path, "video/mp4"
+    if not 0 <= index < len(result.items):
+        raise ExtractionError("That item number doesn't exist in this post.")
+    item = result.items[index]
+    _check_cdn(item.url)
+    progress(0.1, "Downloading the " + item.type)
+    path = os.path.join(workdir, "media." + item.ext)
+    with httpx.stream("GET", item.url, headers={"User-Agent": USER_AGENT}, follow_redirects=True, timeout=120) as r:
+        if r.status_code != 200:
+            raise ExtractionError(f"Instagram returned {r.status_code}. Try again.")
+        with open(path, "wb") as f:
+            for chunk in r.iter_bytes():
+                f.write(chunk)
+    return path, "video/mp4" if item.type == "video" else "image/jpeg"
+
+
+@app.post("/api/caption")
+async def create_caption(
+    url: str = Form(""),
+    index: int = Form(0),
+    hint: str = Form(""),
+    model: str = Form(""),
+    file: Optional[UploadFile] = File(None),
+):
+    if not captions.configured():
+        raise HTTPException(400, "Add your Gemini API key: put GEMINI_API_KEY=... in the .env file and restart.")
+    if model and model not in captions.candidates():
+        raise HTTPException(400, "Unknown model.")
+    has_file = file is not None and bool(file.filename)
+    if has_file == bool(url.strip()):
+        raise HTTPException(400, "Paste a link or choose a video/photo (one of the two).")
+
+    upload_path = mime = None
+    if has_file:
+        ext = os.path.splitext(file.filename)[1].lower()
+        mime = file.content_type if (file.content_type or "").startswith(("video/", "image/")) else MEDIA_TYPES.get(ext)
+        if not mime:
+            raise HTTPException(400, "Please choose a video or photo file.")
+        tmpdir = tempfile.mkdtemp(prefix="igdl_upload_")
+        upload_path = os.path.join(tmpdir, "upload" + (ext if ext in MEDIA_TYPES else ""))
+        size = 0
+        with open(upload_path, "wb") as out:
+            while chunk := await file.read(1024 * 1024):
+                size += len(chunk)
+                if size > MAX_CAPTION_UPLOAD:
+                    out.close()
+                    shutil.rmtree(tmpdir, ignore_errors=True)
+                    raise HTTPException(413, f"File is too large (limit {MAX_CAPTION_UPLOAD // 1024 // 1024} MB).")
+                out.write(chunk)
+
+    def work(workdir: str, progress) -> dict:
+        try:
+            if upload_path:
+                path, kind = upload_path, mime
+            else:
+                path, kind = _media_from_link(url.strip(), index, workdir, progress)
+            return captions.generate(path, kind, hint=hint, model=model or None, progress=progress)
+        finally:
+            if upload_path:
+                shutil.rmtree(os.path.dirname(upload_path), ignore_errors=True)
+
+    return jobs.submit(work).public()
 
 
 app.mount("/", StaticFiles(directory=STATIC_DIR, html=True), name="static")
