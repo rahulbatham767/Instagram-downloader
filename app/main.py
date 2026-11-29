@@ -15,14 +15,14 @@ from typing import Optional
 from urllib.parse import urlparse
 
 import httpx
-from fastapi import FastAPI, File, Form, HTTPException, Query, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from starlette.background import BackgroundTask
 
-from . import captions, extractor, jobs, keepalive, potserver, tunnel, updater, youtube
+from . import captions, extractor, jobs, keepalive, potserver, transcripts, tunnel, updater, youtube
 from .extractor import ExtractionError, MediaItem, MediaResult
 from .ffmpeg_setup import ensure_ffmpeg
 
@@ -78,6 +78,14 @@ _cache: dict[str, tuple[float, MediaResult]] = {}
 
 class ResolveRequest(BaseModel):
     url: str
+
+
+class TranscriptRequest(BaseModel):
+    token: str
+    index: int = 0
+    source: str = "auto"        # "auto": YouTube captions when available, else Gemini; "gemini": always Gemini
+    lang: Optional[str] = None  # YouTube caption language
+    translate: bool = False     # Gemini: add an English translation
 
 
 class JobRequest(BaseModel):
@@ -175,16 +183,18 @@ async def resolve(req: ResolveRequest):
 
 
 @app.get("/api/download/{token}/{index}")
-async def download(token: str, index: int, inline: bool = Query(False)):
+async def download(token: str, index: int, request: Request, inline: bool = Query(False)):
     result, item = _get(token, index)
     if result.platform != "instagram":
         raise HTTPException(400, "Use /api/jobs to download from this platform.")
     _check_cdn(item.url)
 
     client = httpx.AsyncClient(follow_redirects=True, timeout=60, headers={"User-Agent": USER_AGENT})
-    req = client.build_request("GET", item.url)
+    # pass byte-range requests through, so the video preview can seek (and resume)
+    range_header = request.headers.get("range")
+    req = client.build_request("GET", item.url, headers={"Range": range_header} if range_header else None)
     upstream = await client.send(req, stream=True)
-    if upstream.status_code != 200:
+    if upstream.status_code not in (200, 206):
         await upstream.aclose()
         await client.aclose()
         raise HTTPException(502, f"Instagram CDN returned {upstream.status_code}. Try fetching again.")
@@ -198,10 +208,11 @@ async def download(token: str, index: int, inline: bool = Query(False)):
     headers = {}
     if not inline:
         headers["Content-Disposition"] = f'attachment; filename="{_filename(result, item, ext)}"'
-    if cl := upstream.headers.get("content-length"):
-        headers["Content-Length"] = cl
-    return StreamingResponse(upstream.aiter_bytes(), media_type=ctype, headers=headers,
-                             background=BackgroundTask(close))
+    for name in ("content-length", "content-range", "accept-ranges"):
+        if value := upstream.headers.get(name):
+            headers[name.title()] = value
+    return StreamingResponse(upstream.aiter_bytes(), status_code=upstream.status_code, media_type=ctype,
+                             headers=headers, background=BackgroundTask(close))
 
 
 @app.get("/api/audio/{token}/{index}")
@@ -278,6 +289,56 @@ def job_file(job_id: str):
         raise HTTPException(404, "File not ready or expired.")
     media = "audio/mpeg" if job.path.endswith(".mp3") else "video/mp4"
     return FileResponse(job.path, media_type=media, filename=job.filename)
+
+
+@app.post("/api/transcript")
+def create_transcript(req: TranscriptRequest):
+    result, item = _get(req.token, req.index)
+    if item.type != "video":
+        raise HTTPException(400, "Only videos and audio have a transcript.")
+    if req.source not in ("auto", "gemini"):
+        raise HTTPException(400, "source must be 'auto' or 'gemini'.")
+    is_yt = result.platform == "youtube"
+    if not is_yt or req.source == "gemini":
+        if not captions.configured():
+            raise HTTPException(400, "Add your Gemini API key (GEMINI_API_KEY in .env) to transcribe this video.")
+        if not shutil.which("ffmpeg"):
+            raise HTTPException(500, "ffmpeg is not installed on the server.")
+
+    def work(workdir: str, progress) -> dict:
+        out = None
+        if is_yt and req.source == "auto":
+            progress(0.1, "Looking for YouTube captions")
+            out = transcripts.youtube_captions(item.url, req.lang)
+            if out is None and req.lang:
+                raise ExtractionError(f"No captions in '{req.lang}' for this video.")
+            if out is None and not captions.configured():
+                raise ExtractionError("This video has no captions. Add a Gemini API key (GEMINI_API_KEY in .env) "
+                                      "to transcribe it with AI.")
+        if out is None:
+            if is_yt:
+                progress(0.15, "Downloading the audio")
+                media = youtube.download(item.url, "audio", workdir, None, lambda f, s: progress(0.15 + 0.1 * f, s))
+            else:
+                _check_cdn(item.url)
+                progress(0.15, "Downloading the video")
+                media = os.path.join(workdir, "media.mp4")
+                with httpx.stream("GET", item.url, headers={"User-Agent": USER_AGENT},
+                                  follow_redirects=True, timeout=120) as r:
+                    if r.status_code != 200:
+                        raise ExtractionError(f"Instagram returned {r.status_code}. Fetch the link again.")
+                    with open(media, "wb") as f:
+                        for chunk in r.iter_bytes():
+                            f.write(chunk)
+            out = transcripts.gemini_transcript(media, workdir, translate=req.translate, progress=progress)
+        segs = out["segments"]
+        out["txt"], out["srt"] = transcripts.to_txt(segs), transcripts.to_srt(segs)
+        if any("english" in s for s in segs):
+            out["txt_en"], out["srt_en"] = transcripts.to_txt(segs, "english"), transcripts.to_srt(segs, "english")
+        out["filename"] = _filename(result, item, "txt")[:-4]
+        return out
+
+    return jobs.submit(work).public()
 
 
 # --------------------------------------------------------------------------- #

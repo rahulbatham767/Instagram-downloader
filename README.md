@@ -145,6 +145,29 @@ Things to know about free Spaces:
 - Hugging Face can restrict Spaces that break its [content policy](https://huggingface.co/content-guidelines)
   or other sites' terms. Keep it for personal use.
 
+## Transcripts with timestamps
+
+Every video (and YouTube video) in the Downloader has a **📝 Transcript** button. The transcript appears below the
+results as timestamped lines:
+- tap a line to jump the video preview to that moment, and the line being played is highlighted;
+- **📋 Copy transcript** copies it with timestamps (`[00:32] text`), and **📋 Copy text only** copies just the words,
+  ready to paste anywhere. Copying also works when the app is opened by its network address (`http://192.168…`) on a phone.
+  (The API response still includes `.txt` and `.srt` versions: `txt` / `srt` fields of the job result.)
+
+Where the transcript comes from:
+1. **YouTube captions** when the video has them: manual subtitles first, otherwise YouTube's auto-captions in the
+   video's original language. They're free, instant and exactly timed. If there are several subtitle languages, a picker
+   appears, and **✨ Use Gemini instead** redoes it with AI.
+2. **Gemini** for everything else (Instagram reels, YouTube without captions). Needs `GEMINI_API_KEY`.
+   **🌐 Add English** adds an English translation, and an **English** switch flips between the two.
+
+**Why Gemini transcripts aren't cut short:** asked to transcribe a long recording in one go, Gemini runs into its
+reply length limit and stops early or summarizes. So the app cuts the audio into 2-minute pieces with ffmpeg,
+transcribes each piece word for word as structured data, and shifts every timestamp by the piece's exact start
+time. Any piece whose reply still gets cut off is split in half and redone, so the whole recording is always covered.
+Settings: `TRANSCRIPT_CHUNK_SECONDS` (default 120) and `TRANSCRIPT_PARALLEL` (pieces at once, default 2, because Gemini's
+free tier has low per-minute limits; quota errors wait and retry automatically).
+
 ## Caption Generator tab (Gemini)
 
 The **✨ Caption Generator** tab writes one copy-paste-ready Instagram caption for a video or photo. Google Gemini

@@ -53,6 +53,27 @@
           </div>
         </div>
         <div id="grid" class="grid"></div>
+
+        <section id="transcript" class="cap-card" hidden>
+          <div class="tr-head">
+            <strong>📝 Transcript</strong>
+            <span id="tr-source" class="muted small"></span>
+          </div>
+          <div class="tr-controls">
+            <select id="tr-lang" hidden aria-label="Caption language"></select>
+            <label class="tr-check" id="tr-en-wrap" hidden><input type="checkbox" id="tr-en"> English</label>
+            <button type="button" id="tr-copy">📋 Copy transcript</button>
+            <button type="button" id="tr-copy-plain" class="ghost">📋 Copy text only</button>
+            <button type="button" id="tr-gemini" class="ghost" hidden>✨ Use Gemini instead</button>
+            <button type="button" id="tr-translate" class="ghost" hidden>🌐 Add English</button>
+          </div>
+          <p id="tr-error" class="error" role="alert" hidden></p>
+          <div id="tr-progress" class="progress" hidden>
+            <span id="tr-stage"></span>
+            <div class="bar indeterminate"><span></span></div>
+          </div>
+          <ol id="tr-lines" class="tr-lines"></ol>
+        </section>
       </section>
     </section>
 
@@ -110,5 +131,6 @@
   </main>
   <script src="/app.js"></script>
   <script src="/captions.js"></script>
+  <script src="/transcript.js"></script>
 </body>
 </html>

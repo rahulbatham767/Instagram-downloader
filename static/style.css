@@ -102,6 +102,22 @@ a.btn { flex: 1; text-align: center; text-decoration: none; font-weight: 600; fo
 .or::before, .or::after { content: ""; flex: 1; height: 1px; background: var(--border); }
 .muted { color: var(--muted); font-weight: 400; }
 .small { font-size: .8rem; margin: 0; }
+.yt .side > .ghost { width: 100%; }
+#transcript { margin-top: 16px; }
+.tr-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.tr-controls { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.tr-controls button { padding: 7px 12px; font-size: .88rem; }
+.tr-controls select { font: inherit; padding: 7px 10px; border-radius: 10px; border: 1px solid var(--border);
+                      background: var(--bg); color: var(--text); }
+.tr-check { display: flex; align-items: center; gap: 6px; font-size: .88rem; }
+.tr-lines { list-style: none; margin: 0; padding: 0; max-height: 420px; overflow-y: auto;
+            border-top: 1px solid var(--border); }
+.tr-lines li { display: flex; gap: 10px; padding: 8px 4px; border-bottom: 1px solid var(--border);
+               line-height: 1.45; cursor: default; }
+.tr-lines li.seekable { cursor: pointer; }
+.tr-lines li.seekable:hover, .tr-lines li.now { background: var(--bg); }
+.tr-lines time { flex: 0 0 auto; font-variant-numeric: tabular-nums; color: var(--accent2); font-weight: 600;
+                 font-size: .85rem; padding-top: 1px; }
 footer { text-align: center; color: var(--muted); font-size: .8rem; margin-top: 40px; }
 
 @media (max-width: 520px) {
