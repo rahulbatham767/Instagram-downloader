@@ -1,6 +1,6 @@
 # Works everywhere, including Termux on Android (where some of these are built from source).
 fastapi>=0.110
-uvicorn>=0.29
+uvicorn>=0.54.0
 httpx>=0.27
 yt-dlp[default]>=2025.11.0
 instaloader>=4.13

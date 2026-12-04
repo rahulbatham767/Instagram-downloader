@@ -1,6 +1,6 @@
 # Desktop / server install:  pip install -r requirements.txt
 # (Termux on Android: use  bash termux-start.sh  instead; see README.)
 -r requirements-core.txt
-uvicorn[standard]>=0.29  # faster server extras
+uvicorn[standard]>=0.54.0  # faster server extras
 deno>=2.0                # JavaScript runtime yt-dlp needs for YouTube
 imageio-ffmpeg>=0.5      # bundled ffmpeg binary, used when ffmpeg isn't installed on the system
